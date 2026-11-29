@@ -110,10 +110,10 @@ export async function loadPublicConfigFromFirestore(): Promise<{
   }
 }
 
-export async function signInAdminWithGoogle(): Promise<{
+export async function signInUnifiedWithGoogle(): Promise<{
   ok: boolean;
   user?: User;
-  wrongEmail?: string;
+  isSuperAdmin?: boolean;
   unauthorizedDomain?: string;
   error?: string;
 }> {
@@ -121,14 +121,18 @@ export async function signInAdminWithGoogle(): Promise<{
     const cred = await signInWithPopup(auth, googleProvider, browserPopupRedirectResolver);
     const fbUser = cred.user;
     const email = String(fbUser.email || '').trim().toLowerCase();
-    if (email !== SUPER_ADMIN_EMAIL || !fbUser.emailVerified) {
+    if (!email || !fbUser.emailVerified) {
+      await signOut(auth);
       return {
         ok: false,
-        wrongEmail: fbUser.email || 'compte inconnu',
-        error: `Accès refusé : le compte ${fbUser.email || 'connecté'} n’est pas autorisé. Connectez-vous avec ${SUPER_ADMIN_EMAIL}.`,
+        error: 'Ce compte Google ne dispose pas d’une adresse courriel vérifiée.',
       };
     }
-    return { ok: true, user: fbUser };
+    return {
+      ok: true,
+      user: fbUser,
+      isSuperAdmin: email === SUPER_ADMIN_EMAIL,
+    };
   } catch (err: any) {
     const code = String(err?.code || '');
     if (code === 'auth/popup-closed-by-user') {
@@ -156,6 +160,72 @@ export async function signInAdminWithGoogle(): Promise<{
       error: err instanceof Error ? err.message : 'Erreur lors de la connexion Google.',
     };
   }
+}
+
+export async function sendUnifiedPasswordReset(email: string): Promise<{
+  ok: boolean;
+  emailProviderDisabled?: boolean;
+  message?: string;
+  error?: string;
+}> {
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    return {
+      ok: false,
+      error: 'Saisissez d’abord votre adresse courriel ci-dessus pour recevoir le lien de réinitialisation.',
+    };
+  }
+  try {
+    await sendPasswordResetEmail(auth, cleanEmail);
+    return {
+      ok: true,
+      message: `Un lien de réinitialisation vient d’être envoyé à ${cleanEmail} (pensez à vérifier vos Spams / Promotions).`,
+    };
+  } catch (err: any) {
+    const code = String(err?.code || '');
+    if (code === 'auth/operation-not-allowed') {
+      return {
+        ok: false,
+        emailProviderDisabled: true,
+        error: 'La méthode « E-mail/Mot de passe » doit d’abord être activée dans Firebase Authentication.',
+      };
+    }
+    if (code === 'auth/too-many-requests') {
+      return {
+        ok: false,
+        error: 'Un courriel vient déjà d’être envoyé. Patientez quelques minutes avant de réessayer.',
+      };
+    }
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Impossible d’envoyer le courriel de réinitialisation.',
+    };
+  }
+}
+
+export async function signInAdminWithGoogle(): Promise<{
+  ok: boolean;
+  user?: User;
+  wrongEmail?: string;
+  unauthorizedDomain?: string;
+  error?: string;
+}> {
+  const res = await signInUnifiedWithGoogle();
+  if (!res.ok || !res.user) {
+    return {
+      ok: false,
+      unauthorizedDomain: res.unauthorizedDomain,
+      error: res.error,
+    };
+  }
+  if (!res.isSuperAdmin) {
+    return {
+      ok: false,
+      wrongEmail: res.user.email || 'compte inconnu',
+      error: `Accès refusé : le compte ${res.user.email || 'connecté'} n’est pas autorisé. Connectez-vous avec ${SUPER_ADMIN_EMAIL}.`,
+    };
+  }
+  return { ok: true, user: res.user };
 }
 
 export interface AdminEmailAuthResult {

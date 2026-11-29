@@ -279,12 +279,12 @@ function MainApp() {
   };
 
   const handleLogout = async () => {
+    try {
+      await signOutFirebaseAdmin();
+    } catch {
+      // Ignore Firebase logout failure
+    }
     if (currentUser?.role === 'super_admin') {
-      try {
-        await signOutFirebaseAdmin();
-      } catch {
-        // Ignore Firebase logout failure
-      }
       try {
         await adminApiRequest('/api/auth/admin/logout', {
           method: 'POST',

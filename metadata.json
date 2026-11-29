@@ -1,6 +1,6 @@
 {
   "name": "STARTBILL - Gestion financière simplifiée",
-  "description": "Plateforme numérique canadienne de facturation, suivi des dépenses et des paiements pour travailleurs autonomes, commerçants et PME au Canada, en Afrique francophone et en Haïti.",
+  "description": "Simplifiez votre facturation, vos dépenses et vos paiements avec STARTBILL, la plateforme financière canadienne pour entrepreneurs et PME.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
